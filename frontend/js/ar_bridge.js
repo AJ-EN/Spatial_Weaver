@@ -222,7 +222,8 @@ function processInstruction(instruction) {
  * - anchor_id: Reference point (floor_01, wall_north, etc.)
  * - model: Type of object (display_stand, spotlight, etc.)
  * - world_position: [x, y, z] offset from anchor center
- * - texture_prompt: Description for texture (used as color for now)
+ * - texture_prompt: Description for texture
+ * - texture_data: AI-generated texture image (base64) from Nano Banana Pro
  */
 function executePlacement(placementData) {
     const {
@@ -231,6 +232,8 @@ function executePlacement(placementData) {
         model,
         world_position,
         texture_prompt,
+        texture_data,      // NEW: AI-generated texture (base64)
+        texture_status,    // NEW: Status of texture generation
         texture_valid
     } = placementData;
 
@@ -249,8 +252,15 @@ function executePlacement(placementData) {
     const [x, y, z] = world_position || [0, 0, 0];
     objectEl.setAttribute('position', `${x} ${y} ${z}`);
 
-    // Create visual representation based on model type
-    createModelVisual(objectEl, model, texture_prompt);
+    // Log texture status
+    if (texture_data) {
+        log(`🎨 Applying AI-generated texture (${texture_status})`, 'info');
+    } else if (texture_status && texture_status !== 'skipped') {
+        log(`⚠️ Texture: ${texture_status}`, 'warning');
+    }
+
+    // Create visual representation based on model type WITH texture
+    createModelVisual(objectEl, model, texture_prompt, texture_data);
 
     // Add to scene
     elements.virtualSceneRoot.appendChild(objectEl);
@@ -260,30 +270,66 @@ function executePlacement(placementData) {
         id: objectEl.id,
         model: model,
         position: [x, y, z],
-        anchor: anchor_id
+        anchor: anchor_id,
+        hasTexture: !!texture_data
     });
 
     // Update counter
     elements.objectCount.textContent = state.worldState.placedObjects.length;
 
     // Log success
-    log(`✓ Placed ${model} at [${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}]`, 'success');
+    const textureNote = texture_data ? ' with AI texture' : '';
+    log(`✓ Placed ${model}${textureNote} at [${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}]`, 'success');
 
     // Send confirmation to backend
     sendWsMessage({
         type: 'placement_confirmed',
-        data: { object_id: objectEl.id, model, position: [x, y, z] }
+        data: { object_id: objectEl.id, model, position: [x, y, z], hasTexture: !!texture_data }
     });
 }
 
 /**
  * Create visual representation for different model types.
- * Since we don't have actual glTF models, we use primitive shapes
- * that represent each type of retail display element.
+ * 
+ * NEW: Now supports AI-generated textures from Nano Banana Pro!
+ * If texture_data is provided (base64 image), it will be applied as a material.
+ * Otherwise, falls back to solid colors extracted from the texture prompt.
+ * 
+ * @param {HTMLElement} entity - The A-Frame entity to add visuals to
+ * @param {string} modelType - Type of model (display_stand, spotlight, etc.)
+ * @param {string} texturePrompt - Text description of the texture
+ * @param {string|null} textureData - Base64 encoded texture image from Nano Banana
  */
-function createModelVisual(entity, modelType, texturePrompt) {
-    // Parse texture prompt for color hints
-    const color = getColorFromPrompt(texturePrompt);
+function createModelVisual(entity, modelType, texturePrompt, textureData = null) {
+    // Generate material string based on whether we have a real texture
+    let materialAttr;
+    let materialAttrMetallic;
+
+    if (textureData && textureData.startsWith('data:image')) {
+        // We have an AI-generated texture! Create a dynamic asset for it.
+        const textureId = `texture_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+        // Add texture to A-Frame assets
+        const assets = document.querySelector('a-assets');
+        if (assets) {
+            const img = document.createElement('img');
+            img.id = textureId;
+            img.src = textureData;
+            img.crossOrigin = 'anonymous';
+            assets.appendChild(img);
+
+            console.log(`🎨 Created texture asset: ${textureId}`);
+        }
+
+        // Material with texture (repeat for tiling, adjust for different surfaces)
+        materialAttr = `src: #${textureId}; repeat: 2 2; roughness: 0.6; metalness: 0.1`;
+        materialAttrMetallic = `src: #${textureId}; repeat: 1 1; roughness: 0.3; metalness: 0.7`;
+    } else {
+        // Fallback to solid color from prompt
+        const color = getColorFromPrompt(texturePrompt);
+        materialAttr = `color: ${color}; roughness: 0.6`;
+        materialAttrMetallic = `color: ${color}; roughness: 0.3; metalness: 0.7`;
+    }
 
     switch (modelType) {
         case 'display_stand':
@@ -292,22 +338,21 @@ function createModelVisual(entity, modelType, texturePrompt) {
                 <a-cylinder 
                     height="0.8" 
                     radius="0.25" 
-                    color="${color}"
+                    material="${materialAttr}"
                     shadow="cast: true">
                 </a-cylinder>
                 <a-cylinder 
                     position="0 0.45 0"
                     height="0.1" 
                     radius="0.35" 
-                    color="#ffffff"
-                    metalness="0.8"
-                    roughness="0.2">
+                    material="${materialAttrMetallic}"
+                    shadow="cast: true">
                 </a-cylinder>
             `;
             break;
 
         case 'spotlight':
-            // Spotlight fixture
+            // Spotlight fixture - doesn't use texture
             entity.innerHTML = `
                 <a-cone 
                     height="0.3" 
@@ -334,7 +379,7 @@ function createModelVisual(entity, modelType, texturePrompt) {
                     width="1.2" 
                     height="0.05" 
                     depth="0.3" 
-                    color="${color}"
+                    material="${materialAttr}"
                     shadow="cast: true">
                 </a-box>
                 <a-box 
@@ -355,7 +400,7 @@ function createModelVisual(entity, modelType, texturePrompt) {
             break;
 
         case 'floor_lamp':
-            // Standing floor lamp
+            // Standing floor lamp - uses color for pole, not texture
             entity.innerHTML = `
                 <a-cylinder 
                     height="1.5" 
@@ -385,7 +430,7 @@ function createModelVisual(entity, modelType, texturePrompt) {
                     width="1.5" 
                     height="0.8" 
                     depth="0.8" 
-                    color="${color}"
+                    material="${materialAttr}"
                     shadow="cast: true">
                 </a-box>
                 <a-box 
@@ -393,20 +438,19 @@ function createModelVisual(entity, modelType, texturePrompt) {
                     width="1.6" 
                     height="0.02" 
                     depth="0.9" 
-                    color="#ffffff"
-                    metalness="0.3">
+                    material="${materialAttrMetallic}">
                 </a-box>
             `;
             break;
 
         default:
-            // Generic placeholder box
+            // Generic placeholder box with texture
             entity.innerHTML = `
                 <a-box 
                     width="0.5" 
                     height="0.5" 
                     depth="0.5" 
-                    color="${color}"
+                    material="${materialAttr}"
                     shadow="cast: true">
                 </a-box>
             `;

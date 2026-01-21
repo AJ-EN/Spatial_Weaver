@@ -17,6 +17,7 @@ Architecture:
 
 import os
 import json
+import base64
 from typing import Any
 from google import genai
 from google.genai import types
@@ -47,6 +48,109 @@ def get_client() -> genai.Client:
             )
         _client = genai.Client(api_key=api_key)
     return _client
+
+
+# =============================================================================
+# NANO BANANA PRO - Texture Generation (gemini-3-pro-image-preview)
+# =============================================================================
+
+# Cache for generated textures (avoid regenerating same texture)
+_texture_cache: dict[str, str] = {}
+
+
+def generate_texture_image(prompt: str, use_cache: bool = True) -> dict:
+    """
+    Generate a seamless texture image using Nano Banana Pro (gemini-3-pro-image-preview).
+    
+    This is the Creative Autopilot integration - combining Gemini 3 reasoning
+    with Nano Banana Pro for high-precision multimodal creation.
+    
+    Args:
+        prompt: The texture description (e.g., "brushed gold metal, seamless pattern")
+        use_cache: If True, return cached texture for identical prompts
+    
+    Returns:
+        {
+            "success": True/False,
+            "image_base64": "data:image/png;base64,..." (if success),
+            "prompt_used": str,
+            "cached": bool,
+            "error": str (if failure)
+        }
+    """
+    # Check cache first
+    cache_key = prompt.lower().strip()
+    if use_cache and cache_key in _texture_cache:
+        print(f"🎨 Texture cache hit for: {prompt[:50]}...")
+        return {
+            "success": True,
+            "image_base64": _texture_cache[cache_key],
+            "prompt_used": prompt,
+            "cached": True
+        }
+    
+    try:
+        # Enhance prompt for seamless, tileable textures
+        enhanced_prompt = f"""
+Generate a seamless, tileable texture based on this description: {prompt}
+
+CRITICAL REQUIREMENTS:
+- Perfectly seamless edges (must tile without visible seams)
+- Completely flat, top-down orthographic view
+- NO perspective, NO 3D depth
+- NO shadows at edges
+- NO text or labels
+- Square format, suitable for 3D model UV mapping
+- Photorealistic material quality
+- High resolution detail
+"""
+        
+        print(f"🎨 Generating texture with Nano Banana: {prompt[:50]}...")
+        
+        response = get_client().models.generate_content(
+            model="gemini-3-pro-image-preview",  # Nano Banana Pro
+            contents=enhanced_prompt,
+            config=types.GenerateContentConfig(
+                response_modalities=["IMAGE", "TEXT"]
+            )
+        )
+        
+        # Extract image from response
+        if response.candidates and response.candidates[0].content.parts:
+            for part in response.candidates[0].content.parts:
+                if hasattr(part, 'inline_data') and part.inline_data:
+                    image_data = part.inline_data.data
+                    mime_type = part.inline_data.mime_type or "image/png"
+                    base64_str = base64.b64encode(image_data).decode('utf-8')
+                    data_url = f"data:{mime_type};base64,{base64_str}"
+                    
+                    # Cache the result
+                    _texture_cache[cache_key] = data_url
+                    
+                    print(f"✅ Texture generated successfully ({len(base64_str)} bytes)")
+                    
+                    return {
+                        "success": True,
+                        "image_base64": data_url,
+                        "prompt_used": prompt,
+                        "cached": False
+                    }
+        
+        print("⚠️ No image in Nano Banana response")
+        return {
+            "success": False,
+            "error": "No image in response",
+            "prompt_used": prompt
+        }
+        
+    except Exception as e:
+        print(f"❌ Texture generation error: {str(e)}")
+        return {
+            "success": False,
+            "error": str(e),
+            "prompt_used": prompt
+        }
+
 
 # =============================================================================
 # SYSTEM PROMPT - The AI's Identity
@@ -295,8 +399,10 @@ def handle_get_spatial_anchors(args: dict) -> dict:
 
 def handle_place_virtual_object(args: dict) -> dict:
     """
-    Mock handler: Validates placement parameters and returns placement confirmation.
-    In production, this would send WebSocket message to frontend.
+    Handler for placing virtual objects with AI-generated textures.
+    
+    This function now integrates Nano Banana Pro to generate real textures
+    instead of just validating prompts.
     """
     anchor_id = args.get("anchor_id")
     model_name = args.get("model_name")
@@ -307,15 +413,33 @@ def handle_place_virtual_object(args: dict) -> dict:
     required_constraints = ["seamless", "no shadows"]
     has_constraints = all(c in texture_prompt.lower() for c in required_constraints)
     
+    # Generate actual texture using Nano Banana Pro!
+    texture_data = None
+    texture_generation_status = "skipped"
+    
+    if texture_prompt:
+        print(f"🎨 Generating texture for {model_name}: {texture_prompt[:50]}...")
+        texture_result = generate_texture_image(texture_prompt)
+        
+        if texture_result.get("success"):
+            texture_data = texture_result["image_base64"]
+            texture_generation_status = "cached" if texture_result.get("cached") else "generated"
+            print(f"✅ Texture ready ({texture_generation_status})")
+        else:
+            texture_generation_status = f"failed: {texture_result.get('error', 'unknown')}"
+            print(f"⚠️ Texture generation failed, using fallback color")
+    
     return {
         "success": True,
         "placement": {
             "object_id": f"{model_name}_{anchor_id}_{id(args) % 10000}",
             "anchor_id": anchor_id,
             "model": model_name,
-            "world_position": offset,  # In production: anchor.center + offset
+            "world_position": offset,
             "texture_prompt": texture_prompt,
-            "texture_valid": has_constraints
+            "texture_data": texture_data,  # NEW: Actual base64 image data!
+            "texture_valid": has_constraints,
+            "texture_status": texture_generation_status
         },
         "warnings": [] if has_constraints else [
             "Texture prompt missing required constraints. Add 'seamless pattern, no shadows' for AR-ready textures."
