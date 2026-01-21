@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Spatial Weaver | Pop-Up Architect</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- A-Frame for WebXR -->
+    <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+    
+    <style>
+        :root {
+            /* Premium Color Palette */
+            --primary: #8b5cf6;
+            --primary-light: #a78bfa;
+            --primary-dark: #7c3aed;
+            --accent: #06b6d4;
+            --accent-glow: rgba(6, 182, 212, 0.3);
+            
+            /* Semantic Colors */
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --info: #3b82f6;
+            
+            /* Neutrals */
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #111118;
+            --bg-tertiary: #1a1a24;
+            --bg-glass: rgba(20, 20, 30, 0.7);
+            --bg-glass-light: rgba(40, 40, 60, 0.5);
+            
+            --text-primary: #ffffff;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            
+            --border: rgba(255, 255, 255, 0.08);
+            --border-light: rgba(255, 255, 255, 0.12);
+            
+            /* Shadows */
+            --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.5);
+            --shadow-glow: 0 0 40px rgba(139, 92, 246, 0.2);
+            
+            /* Transitions */
+            --transition-fast: 150ms ease;
+            --transition-normal: 250ms ease;
+            --transition-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        /* ================================================================
+           HEADER BAR
+           ================================================================ */
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 64px;
+            padding: 0 24px;
+            background: linear-gradient(180deg, rgba(10, 10, 15, 0.95) 0%, rgba(10, 10, 15, 0) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 1000;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .logo-icon {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+        
+        .logo-text {
+            font-size: 18px;
+            font-weight: 600;
+            background: linear-gradient(135deg, var(--text-primary) 0%, var(--text-secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .header-status {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: var(--bg-glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--error);
+            box-shadow: 0 0 8px var(--error);
+        }
+        
+        .status-dot.connected {
+            background: var(--success);
+            box-shadow: 0 0 8px var(--success);
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.1); }
+        }
+        
+        .objects-count {
+            font-weight: 600;
+            color: var(--primary-light);
+        }
+        
+        /* ================================================================
+           SIDE PANEL - System Log
+           ================================================================ */
+        .side-panel {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            width: 340px;
+            max-height: calc(100vh - 200px);
+            background: var(--bg-glass);
+            backdrop-filter: blur(24px);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            overflow: hidden;
+            z-index: 1000;
+            box-shadow: var(--shadow-lg);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .panel-header {
+            padding: 16px 20px;
+            background: rgba(0, 0, 0, 0.2);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .panel-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+        
+        .panel-title-icon {
+            font-size: 16px;
+        }
+        
+        .panel-badge {
+            padding: 4px 10px;
+            background: var(--bg-tertiary);
+            border-radius: 100px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+        
+        .log-content {
+            padding: 12px;
+            flex: 1;
+            overflow-y: auto;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            line-height: 1.7;
+        }
+        
+        .log-content::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .log-content::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        
+        .log-content::-webkit-scrollbar-thumb {
+            background: var(--border-light);
+            border-radius: 3px;
+        }
+        
+        .log-entry {
+            padding: 8px 12px;
+            margin-bottom: 6px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            border-left: 3px solid var(--border);
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        
+        .log-entry.success { border-left-color: var(--success); }
+        .log-entry.warning { border-left-color: var(--warning); }
+        .log-entry.error { border-left-color: var(--error); }
+        .log-entry.action { border-left-color: var(--primary); background: rgba(139, 92, 246, 0.1); }
+        
+        .log-time {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+        
+        .log-msg {
+            color: var(--text-secondary);
+            word-break: break-word;
+        }
+        
+        .log-entry.success .log-msg { color: var(--success); }
+        .log-entry.action .log-msg { color: var(--primary-light); font-weight: 500; }
+        
+        /* ================================================================
+           BOTTOM INPUT BAR
+           ================================================================ */
+        .input-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 20px 24px 28px;
+            background: linear-gradient(0deg, var(--bg-primary) 0%, rgba(10, 10, 15, 0.95) 60%, transparent 100%);
+            z-index: 1000;
+        }
+        
+        .input-container {
+            max-width: 700px;
+            margin: 0 auto;
+            position: relative;
+        }
+        
+        .input-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 6px 6px 6px 24px;
+            background: var(--bg-glass);
+            backdrop-filter: blur(24px);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            box-shadow: var(--shadow-md), var(--shadow-glow);
+            transition: all var(--transition-normal);
+        }
+        
+        .input-wrapper:focus-within {
+            border-color: var(--primary);
+            box-shadow: var(--shadow-md), 0 0 40px rgba(139, 92, 246, 0.3);
+        }
+        
+        #design-prompt {
+            flex: 1;
+            padding: 14px 0;
+            font-family: 'Inter', sans-serif;
+            font-size: 15px;
+            font-weight: 400;
+            border: none;
+            background: transparent;
+            color: var(--text-primary);
+            outline: none;
+        }
+        
+        #design-prompt::placeholder {
+            color: var(--text-muted);
+        }
+        
+        .btn-design {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 14px 28px;
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            border: none;
+            border-radius: 100px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            cursor: pointer;
+            transition: all var(--transition-normal);
+            white-space: nowrap;
+        }
+        
+        .btn-design:hover {
+            transform: scale(1.02);
+            box-shadow: 0 4px 20px rgba(139, 92, 246, 0.4);
+        }
+        
+        .btn-design:active {
+            transform: scale(0.98);
+        }
+        
+        .btn-design:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-design.loading {
+            background: linear-gradient(135deg, var(--bg-tertiary) 0%, var(--bg-secondary) 100%);
+        }
+        
+        .btn-icon {
+            font-size: 16px;
+        }
+        
+        /* Quick Actions */
+        .quick-actions {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        
+        .quick-action {
+            padding: 8px 16px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-muted);
+            background: var(--bg-glass);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+        }
+        
+        .quick-action:hover {
+            color: var(--text-primary);
+            background: var(--bg-glass-light);
+            border-color: var(--border-light);
+        }
+        
+        /* ================================================================
+           LOADING OVERLAY
+           ================================================================ */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--bg-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+        
+        .loading-overlay.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+        
+        .loader-ring {
+            width: 56px;
+            height: 56px;
+            border: 3px solid var(--bg-tertiary);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .loading-text {
+            margin-top: 24px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+        
+        .loading-subtext {
+            margin-top: 8px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+        
+        /* ================================================================
+           HELP TOOLTIP
+           ================================================================ */
+        .help-button {
+            position: fixed;
+            bottom: 120px;
+            right: 24px;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 50%;
+            color: var(--text-secondary);
+            font-size: 18px;
+            cursor: pointer;
+            z-index: 999;
+            transition: all var(--transition-fast);
+        }
+        
+        .help-button:hover {
+            color: var(--text-primary);
+            border-color: var(--border-light);
+            transform: scale(1.05);
+        }
+        
+        /* ================================================================
+           A-FRAME SCENE
+           ================================================================ */
+        a-scene {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        /* ================================================================
+           RESPONSIVE
+           ================================================================ */
+        @media (max-width: 768px) {
+            .side-panel {
+                width: calc(100% - 40px);
+                right: 20px;
+                left: 20px;
+                max-height: 200px;
+                top: 70px;
+            }
+            
+            .header {
+                padding: 0 16px;
+            }
+            
+            .input-bar {
+                padding: 16px;
+            }
+            
+            .quick-actions {
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loading-overlay">
+        <div class="loader-ring"></div>
+        <p class="loading-text">Spatial Weaver</p>
+        <p class="loading-subtext">Connecting to orchestrator...</p>
+    </div>
+    
+    <!-- Header -->
+    <header class="header">
+        <div class="logo">
+            <div class="logo-icon">🪄</div>
+            <span class="logo-text">Spatial Weaver</span>
+        </div>
+        
+        <div class="header-status">
+            <div class="status-pill">
+                <span class="status-dot" id="ws-status-dot"></span>
+                <span id="ws-status-text">Connecting</span>
+            </div>
+            <div class="status-pill">
+                <span>Objects</span>
+                <span class="objects-count" id="object-count">0</span>
+            </div>
+        </div>
+    </header>
+    
+    <!-- Side Panel - System Log -->
+    <aside class="side-panel">
+        <div class="panel-header">
+            <div class="panel-title">
+                <span class="panel-title-icon">📋</span>
+                <span>Activity Log</span>
+            </div>
+            <span class="panel-badge" id="log-count">0</span>
+        </div>
+        <div class="log-content" id="log-content">
+            <!-- Log entries appear here -->
+        </div>
+    </aside>
+    
+    <!-- A-Frame WebXR Scene -->
+    <a-scene 
+        embedded 
+        renderer="antialias: true; colorManagement: true; physicallyCorrectLights: true;"
+        loading-screen="enabled: false"
+        vr-mode-ui="enabled: false">
+        
+        <!-- Environment -->
+        <a-entity id="environment">
+            <!-- Ambient Light -->
+            <a-light type="ambient" color="#606070" intensity="0.4"></a-light>
+            
+            <!-- Main Light -->
+            <a-light type="directional" 
+                     color="#ffffff" 
+                     intensity="0.6" 
+                     position="3 5 4"
+                     castShadow="true"></a-light>
+            
+            <!-- Fill Light -->
+            <a-light type="directional" 
+                     color="#8080ff" 
+                     intensity="0.2" 
+                     position="-3 3 -2"></a-light>
+            
+            <!-- Ground -->
+            <a-plane id="floor_01"
+                     rotation="-90 0 0"
+                     width="12"
+                     height="12"
+                     material="color: #12121a; roughness: 0.9"
+                     shadow="receive: true">
+            </a-plane>
+            
+            <!-- Grid Pattern -->
+            <a-plane rotation="-90 0 0.01"
+                     width="12"
+                     height="12"
+                     material="src: #grid-texture; repeat: 24 24; transparent: true; opacity: 0.15">
+            </a-plane>
+            
+            <!-- Back Wall -->
+            <a-plane id="wall_north"
+                     position="0 2 -6"
+                     width="12"
+                     height="4"
+                     material="color: #1a1a26; roughness: 0.8"
+                     shadow="receive: true">
+            </a-plane>
+        </a-entity>
+        
+        <!-- Camera -->
+        <a-entity id="camera-rig" position="0 1.8 5">
+            <a-camera look-controls="pointerLockEnabled: false"
+                      wasd-controls="acceleration: 25">
+            </a-camera>
+        </a-entity>
+        
+        <!-- Virtual Scene Root -->
+        <a-entity id="virtual-scene-root"></a-entity>
+        
+        <!-- Sky -->
+        <a-sky color="#08080c"></a-sky>
+        
+        <!-- Assets -->
+        <a-assets>
+            <img id="grid-texture" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect width='100' height='100' fill='none' stroke='white' stroke-width='1'/%3E%3C/svg%3E">
+        </a-assets>
+    </a-scene>
+    
+    <!-- Help Button -->
+    <button class="help-button" title="Keyboard: WASD to move, mouse to look">
+        ?
+    </button>
+    
+    <!-- Input Bar -->
+    <div class="input-bar">
+        <div class="input-container">
+            <div class="input-wrapper">
+                <input 
+                    type="text" 
+                    id="design-prompt" 
+                    placeholder="Describe your pop-up design..."
+                    autocomplete="off"
+                />
+                <button class="btn-design" id="orchestrate-btn" onclick="sendDesignPrompt()">
+                    <span class="btn-icon">✨</span>
+                    <span>Design</span>
+                </button>
+            </div>
+            
+            <div class="quick-actions">
+                <button class="quick-action" onclick="usePrompt('Premium watch display')">⌚ Watch Display</button>
+                <button class="quick-action" onclick="usePrompt('Minimalist sneaker showcase')">👟 Sneakers</button>
+                <button class="quick-action" onclick="usePrompt('Luxury jewelry booth')">💎 Jewelry</button>
+                <button class="quick-action" onclick="usePrompt('Tech product launch')">📱 Tech</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Bridge Script -->
+    <script src="js/ar_bridge.js"></script>
+    
+    <script>
+        // Quick action helper
+        function usePrompt(prompt) {
+            document.getElementById('design-prompt').value = prompt;
+            document.getElementById('design-prompt').focus();
+        }
+    </script>
+</body>
+</html>

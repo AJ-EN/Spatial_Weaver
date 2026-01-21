@@ -1,0 +1,120 @@
+# Spatial Weaver: Pop-Up Architect
+# Git Ignore Configuration
+
+# =============================================================================
+# ENVIRONMENT & SECRETS
+# =============================================================================
+.env
+.env.local
+.env.*.local
+*.pem
+secrets/
+
+# =============================================================================
+# PYTHON
+# =============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv/
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# =============================================================================
+# IDE & EDITORS
+# =============================================================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+*.sublime-project
+*.sublime-workspace
+
+# =============================================================================
+# OS GENERATED
+# =============================================================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+*.log
+
+# =============================================================================
+# PROJECT SPECIFIC
+# =============================================================================
+# Generated textures (will be downloaded from Imagen)
+frontend/textures/*.png
+frontend/textures/*.jpg
+!frontend/textures/.gitkeep
+
+# 3D assets (large files, should use Git LFS or external storage)
+backend/assets/*.gltf
+backend/assets/*.glb
+!backend/assets/.gitkeep
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+
+# Node modules (if frontend grows)
+node_modules/
+
+# Build outputs
+*.bundle.js
+*.min.js
+*.min.css
